@@ -18,6 +18,46 @@ vec3 blurRoughReflection(sampler2D scene, vec2 uv, vec2 blur, vec3 center) {
 #endif
 }
 
+// Reject blur taps on unrelated foreground/background geometry. Renormalizing
+// the surviving taps keeps constant radiance and silhouette brightness stable.
+float roughReflectionTapWeight(vec2 uv, float centerZ, float tolerance) {
+    vec2 margin = pixelSize() * 0.5;
+    if (any(lessThan(uv, margin)) || any(greaterThan(uv, 1.0 - margin))) return 0.0;
+    float depth = texture2D(depthtex1, uv).r;
+    if (skyDepth(depth) > 0.5) return 0.0;
+    float difference = abs(viewPosition(uv, depth).z - centerZ);
+    return 1.0 - smoothstep(tolerance, tolerance * 2.0, difference);
+}
+
+vec3 blurRoughReflection(sampler2D scene, vec2 uv, vec2 blur, vec3 center, float centerZ) {
+#if SSR_QUALITY >= 2
+    float tolerance = max(0.10, abs(centerZ) * (0.015 + length(blur) * 2.0));
+#if SSR_QUALITY >= 4
+    vec2 offsets[4] = vec2[4](vec2(blur.x, 0.0), vec2(-blur.x, 0.0),
+                              vec2(0.0, blur.y), vec2(0.0, -blur.y));
+    const float centerWeight = 0.40;
+    const float tapWeight = 0.15;
+    const int taps = 4;
+#else
+    vec2 offsets[2] = vec2[2](blur, -blur);
+    const float centerWeight = 0.62;
+    const float tapWeight = 0.19;
+    const int taps = 2;
+#endif
+    vec3 sum = center * centerWeight;
+    float totalWeight = centerWeight;
+    for (int i = 0; i < taps; ++i) {
+        vec2 sampleUV = uv + offsets[i];
+        float weight = tapWeight * roughReflectionTapWeight(sampleUV, centerZ, tolerance);
+        if (weight > 0.0) sum += texture2D(scene, sampleUV).rgb * weight;
+        totalWeight += weight;
+    }
+    return sum / totalWeight;
+#else
+    return blurRoughReflection(scene, uv, blur, center);
+#endif
+}
+
 vec4 traceReflection(sampler2D scene, vec3 view, vec3 worldNormal, float roughness) {
     vec3 n=safeNormalize(mat3(gbufferModelView)*worldNormal);
     vec3 direction=reflect(safeNormalize(view),n);
@@ -78,7 +118,7 @@ vec4 traceReflection(sampler2D scene, vec3 view, vec3 worldNormal, float roughne
             vec2 blur=pixelSize()*(1.0+roughness*8.0);
             vec3 reflected=texture2D(scene,uv).rgb;
             if(roughness>0.15)
-                reflected=blurRoughReflection(scene,uv,blur,reflected);
+                reflected=blurRoughReflection(scene,uv,blur,reflected,viewPosition(uv,hitDepth).z);
             float confidence=edge*depthConfidence*angleConfidence*
                              distanceConfidence*roughnessConfidence;
             result=vec4(reflected,confidence);

@@ -14,9 +14,9 @@ VERTEX = '#version 330 compatibility\nvoid main(){gl_Position=gl_Vertex;}'
 DECL_NEW = ('    bool needsRadiance = nl > 0.0 || foliage > 0.5 || shadow < 1.0;\n'
             '    vec3 sunRadiance = needsRadiance ? directionalRadiance() : vec3(0.0);\n')
 DECL_OLD = ''
-DIRECT_NEW = ('    direct=(m.albedo*(1.0-m.metal)*nl+specularBRDF(m,v,light))*'
+DIRECT_NEW = ('    direct=(m.albedo*diffuseWeight*nl+specularBRDF(m,v,light))*'
               'sunRadiance*shadow;')
-DIRECT_OLD = ('    direct=(m.albedo*(1.0-m.metal)*nl+specularBRDF(m,v,light))*'
+DIRECT_OLD = ('    direct=(m.albedo*diffuseWeight*nl+specularBRDF(m,v,light))*'
               'directionalRadiance()*shadow;')
 LEAF_NEW = '(0.06+0.36*forward)*(1.0-nl)*sunRadiance*shadow;'
 LEAF_OLD = '(0.06+0.36*forward)*(1.0-nl)*directionalRadiance()*shadow;'

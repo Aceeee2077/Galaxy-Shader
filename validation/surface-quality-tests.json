@@ -1,0 +1,12 @@
+{
+  "version": "1.17.0",
+  "regressions": 439,
+  "status": "passed",
+  "new_tests": [
+    "test_contact_shadows.py",
+    "test_ssr_depth_filter.py",
+    "test_specular_filter.py"
+  ],
+  "in_game_validation": "pending",
+  "baseline": "1.16.24"
+}

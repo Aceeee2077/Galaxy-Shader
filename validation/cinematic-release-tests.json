@@ -1,0 +1,28 @@
+{
+  "version": "1.18.0",
+  "shader_sha256": "45bd1090fd944e5e0dea81dd53b58dca46933778ef61b2506d06e1e97cf774f6",
+  "status": "passed",
+  "regression_tests": 477,
+  "test_runs": [
+    {
+      "suite": "all test_*.py before new loader contract",
+      "tests": 474,
+      "passed": true
+    },
+    {
+      "suite": "test_mirror_loader_contract.py",
+      "tests": 3,
+      "passed": true
+    }
+  ],
+  "compile_configurations": 2304,
+  "unique_linked_programs": 1194,
+  "gpu": "NVIDIA GeForce RTX 5080 Laptop GPU",
+  "in_game_player_skin_validation": "pending",
+  "fps_validation": "pending",
+  "mirror_scope": "one selected diamond face; actual reflected-camera raster from shadow-submitted geometry",
+  "gi_scope": "screen-space single bounce with sparse visibility checks",
+  "ordinary_reflection_scope": "screen-space / single-shadow-depth-field trace",
+  "display_output": "SDR from internal linear HDR",
+  "synthetic_preview": "Galaxy Shader/previews/cinematic-planar-mirror.png"
+}

@@ -32,6 +32,19 @@ void decodeLabPBR(inout Material m, vec4 normalMap, vec4 specMap, mat3 tbn) {
     m.emission=specMap.a<0.998 ? specMap.a*(255.0/254.0) : 0.0;
 }
 vec3 fresnelSchlick(vec3 f0, float cosine) { return f0+(1.0-f0)*pow(1.0-sat(cosine),5.0); }
+// Integrate unresolved normal variation into the microfacet footprint. This
+// broadens subpixel glints instead of letting a wet/PBR pixel flash each frame.
+// Keep the same filtered roughness for direct lighting and deferred reflections.
+float specularFilteredRoughness(vec3 normal, float roughness) {
+#if TAA_QUALITY >= 2
+    vec3 dx=dFdx(normal), dy=dFdy(normal);
+    float variance=0.5*(dot(dx,dx)+dot(dy,dy));
+    float kernel=min(2.0*variance,0.08);
+    return sqrt(min(1.0,roughness*roughness+kernel));
+#else
+    return roughness;
+#endif
+}
 vec3 specularBRDF(Material m, vec3 v, vec3 l) {
     float nl=max(dot(m.normal,l),0.0);
     // The GGX lobe is multiplied by nl, so a surface facing away from the

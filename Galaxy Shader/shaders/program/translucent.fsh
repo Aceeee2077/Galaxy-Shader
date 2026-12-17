@@ -92,6 +92,7 @@ void main() {
         // microfacet lobe keeps the reflected solar path bright and segmented.
         m.roughness=mix(m.roughness,0.045,goldenHourAmount()*(1.0-rain));
 #endif
+        m.roughness=specularFilteredRoughness(n,m.roughness);
         vec3 spec=vec3(0.0);
 #if DIMENSION == 0
         // A single shadow tap keeps the sun glint without a PCSS blocker search.

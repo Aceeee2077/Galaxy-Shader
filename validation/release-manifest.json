@@ -1,7 +1,7 @@
 {
-  "archive_sha256": "8a6cc27eb4df6e055c8366c6f3e894954dd247e169edfd186a61368f6a1e208a",
-  "shader_sha256": "b4a7f2e545051120882704918f8f5509a3ddf913ee54148c104e607b70e48981",
-  "files": 389,
+  "archive_sha256": "fe7c9e18f866b07d4a3eb3e9eade098fdf3089d2d6beed70996808c828fe5276",
+  "shader_sha256": "a6677c6746bba66e1f3aea715e97c4d2e70eaf0dfc9529f9e663a70592269b30",
+  "files": 399,
   "zip_root": "shaders/",
   "archive_verified": true,
   "game_acceptance": "pending"

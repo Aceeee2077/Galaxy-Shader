@@ -1,6 +1,18 @@
 # Galaxy Shader
 
-**Photorealistic Minecraft Shader · 1.16.24 · Community Project**
+**Photorealistic Minecraft Shader · 1.18.1 · Community Project**
+
+**1.18.1 · reflection fix:** Removes false cyan/self hits and stretched depth-sheet reflections. Saved mode 2 now uses the stable planar camera automatically. Coplanar diamond blocks share one continuous reflection; other faces retain an opaque textured diamond response. Mirror pixels reject stationary-surface temporal history to prevent repeated moving silhouettes. Point the crosshair at a diamond block to select the active plane; keep HUD/outline enabled.
+
+**1.18.0 · cinematic materials and diamond planar mirror (2026-12-17):** Preserves vanilla pixel textures while adding polished diamond mirrors and physical metal-block defaults, with LabPBR maps taking priority. Cinematic and Mirror close-up presets combine the existing volumetric clouds, god rays, PCSS soft shadows and water with visibility-tested screen-space diffuse bounce and a long-shoulder HDR display transform.
+
+**Mirror setup:** Install `Galaxy Shader-1.18.1.zip`, reset shader settings, choose **MIRROR** (or CINEMATIC), and point the crosshair at a placed diamond block face. Keep HUD/block outline enabled. Mode 3 renders a separate reflected camera from actual current geometry submitted by Iris, including player geometry. One selected plane is active across coplanar diamond faces; looking away restores an opaque polished-diamond response. Synthetic GPU checks cover pose updates, parity, occlusion and back-plane clipping. Actual player skin, armor, animation and frame-time acceptance still require Minecraft testing.
+
+**Limits:** Mirror geometry is bounded by shadow submissions; transparent/engine-omitted models are incomplete and mirror lighting is reconstructed approximately. Ordinary materials retain SSR while diamond mirrors use the independent planar camera; GI is a screen-space single-bounce approximation. This is not hardware world ray tracing or multi-bounce path tracing. HDR describes the internal linear floating-point pipeline and tone mapping; output remains SDR.
+
+![Independent reflected-camera fixture, synthetic GPU, not gameplay](previews/cinematic-planar-mirror.png)
+
+**1.17.0 · surface quality update (2026-12-16):** High profiles add short-range screen-space contact shadows; medium and higher SSR reject depth-discontinuous blur taps; water, wet surfaces and LabPBR use normal-footprint specular filtering to reduce highlight shimmer. These features follow the existing quality settings.
 
 **1.16.24 — top-profile clouds: second fine erosion pass (2026-11-24):** `CLOUD_QUALITY 4` adds a higher-frequency, low-amplitude erosion octave to view samples, breaking the last smooth cloud rim into wisps. Light-transport samples and lower profiles are untouched. The fixture confirms a measurable density difference at three cloud points while staying within 0–1. No option, texture, lookup or render target is added.
 
@@ -378,9 +390,9 @@ End rift core and ringed giant close-up:
 ## Installation
 
 1. Install Minecraft Java 26.2 with the matching Fabric, Iris, and Sodium builds (or use the [Iris installer](https://irisshaders.dev/download/) and select the game version).
-2. Put **Galaxy Shader-1.16.24.zip** into that instance's `.minecraft/shaderpacks/` folder. Do not extract it.
+2. Put **Galaxy Shader-1.18.1.zip** into that instance's `.minecraft/shaderpacks/` folder. Do not extract it.
 3. Launch the Fabric instance and open `Options → Video Settings → Shader Packs`.
-4. Select `Galaxy Shader-1.16.24.zip` and click `Apply`.
+4. Select `Galaxy Shader-1.18.1.zip` and click `Apply`.
 5. Open the shader settings and choose `HIGH` or `MEDIUM`. Menu labels are provided in both Chinese and English.
 
 The source folder is also installable: copy the whole `Galaxy Shader` directory into `shaderpacks/` so the path resolves to `shaderpacks/Galaxy Shader/shaders/shaders.properties`. Inside the ZIP, files live directly under `shaders/` with no extra nesting.

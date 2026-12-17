@@ -1,6 +1,9 @@
 #ifndef SE_SETTINGS
 #define SE_SETTINGS
-// Galaxy Shader 1.15.45. Defaults correspond to HIGH.
+// Galaxy Shader 1.18.1. Defaults correspond to HIGH.
+#define CINEMATIC_MATERIALS 1 // [0 1]
+// Modes 2/3 share a stable planar camera; legacy mode 2 settings stay valid.
+#define MIRROR_REFLECTIONS 2 // [0 1 2 3]
 const int shadowMapResolution = 2048; // [1024 2048 4096 8192]
 const float shadowDistance = 128.0; // [64.0 96.0 128.0 192.0 256.0]
 const float shadowIntervalSize = 2.0;
@@ -93,7 +96,7 @@ const vec3 WATER_ABSORPTION_UNDERWATER = vec3(0.055, 0.029, 0.018);
 #define MOTION_BLUR 0 // [0 1 2 3]
 #define AA_QUALITY 1 // [0 1]
 #define TAA_QUALITY 3 // [0 1 2 3]
-#define TONEMAP_MODE 2 // [0 1 2]
+#define TONEMAP_MODE 2 // [0 1 2 3]
 #define PBR_MODE 1 // [0 1 2]
 #define WIND_STRENGTH 1.0 // [0.0 0.5 1.0 1.5]
 #define WET_SURFACES 1 // [0 1]

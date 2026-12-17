@@ -1,0 +1,12 @@
+{
+  "type": "Synthetic engineering fixture; not Minecraft gameplay",
+  "pipeline": "Actual shipped shadow vertex/geometry/fragment stages -> diamond terrain G-buffer -> deferred composition",
+  "shader_sha256": "a6677c6746bba66e1f3aea715e97c4d2e70eaf0dfc9529f9e663a70592269b30",
+  "metrics": {
+    "primary_actor_pixels": 0,
+    "reflected_camera_a_pixels": 23716,
+    "reflected_camera_b_pixels": 23716,
+    "depth_occlusion_pixels": 23716
+  },
+  "image": "D:\\Github\\Galaxy Shader\\validation\\cinematic-planar-mirror.png"
+}

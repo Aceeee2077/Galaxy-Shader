@@ -101,8 +101,11 @@ vec4 resolveTemporal(vec2 uv) {
 #if TAA_QUALITY == 0
     return vec4(current, storedDepth);
 #else
-    // Hands and large camera discontinuities have no reliable per-object motion.
-    if (texture2D(colortex3, uv).b > 0.5 ||
+    // Reflected geometry moves independently of the stationary mirror surface.
+    // Surface-depth reprojection cannot track that image; reusing its history
+    // leaves repeated silhouettes behind as the player or camera moves.
+    vec4 temporalMeta=texture2D(colortex3,uv);
+    if (temporalMeta.b > 0.5 || abs(temporalMeta.a-0.75)<0.02 ||
         distance(cameraPosition, previousCameraPosition) > 8.0) {
         return vec4(current, storedDepth);
     }

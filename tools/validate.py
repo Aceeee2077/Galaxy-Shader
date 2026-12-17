@@ -67,6 +67,11 @@ def static_checks():
     for screen,names in SCREENS.items():
         for name in names.split(): assert name in options,(screen,name)
     properties=(SHADERS/'shaders.properties').read_text()
+    # Resolve the one property gate authored by build.py at default options.
+    # Iris preprocesses this same gate when loading a selected profile.
+    properties=re.sub(r'#if MIRROR_REFLECTIONS >= 2\n(.*?)#else\n(.*?)#endif',
+        lambda m:m[1] if int(options['MIRROR_REFLECTIONS']['default'])>=2 else m[2],
+        properties,flags=re.S)
     keys=[line.split('=',1)[0] for line in properties.splitlines() if line and not line.startswith('#')]
     assert len(keys)==len(set(keys)),'Duplicate properties'
     assert set(options)==set(' '.join(SCREENS.values()).split()),'Unreachable menu option'
@@ -102,13 +107,15 @@ def main():
                         for name in PROGRAMS:
                             vs=source_for(SHADERS/folder/f'{name}.vsh',options,pbr)
                             fs=source_for(SHADERS/folder/f'{name}.fsh',options,pbr)
-                            key=hashlib.sha256((vs+fs).encode()).hexdigest(); cases+=1
+                            gs=source_for(SHADERS/folder/f'{name}.gsh',options,pbr) if name=='shadow' else None
+                            key=hashlib.sha256((vs+fs+(gs or '')).encode()).hexdigest(); cases+=1
                             if key in cache: continue
-                            try: program=gl.compile(vs,fs)
+                            try: program=gl.compile(vs,fs,gs)
                             except Exception:
                                 out=ROOT/'validation'/'expanded'; out.mkdir(parents=True,exist_ok=True)
                                 (out/'failed.vert').write_text(vs)
                                 (out/'failed.frag').write_text(fs)
+                                if gs: (out/'failed.geom').write_text(gs)
                                 print(f'FAILED {folder}/{name} {profile} PBR={pbr}',flush=True)
                                 raise
                             gl.delete_program(program); count+=1; cache.add(key)
@@ -118,7 +125,7 @@ def main():
     report['seconds']=round(time.time()-started,2)
     report['shader_sha256']=shader_digest()
     report['full_matrix']=not args.quick and not args.static_only
-    report['game_validation']='User logs reproduced clear-color parsing and undefined format-token failures. Both fixed; full gameplay acceptance remains pending.'
+    report['game_validation']='Synthetic GPU compilation including geometry stages; actual Minecraft player/skin, engine culling and performance acceptance remain pending.'
     output=ROOT/'validation'; output.mkdir(exist_ok=True)
     (output/'compile-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     print(json.dumps(report),flush=True)

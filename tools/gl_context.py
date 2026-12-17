@@ -59,9 +59,11 @@ class GLContext:
             self.functions[name]=function
         return self.functions[name]
 
-    def compile(self,vert,frag):
+    def compile(self,vert,frag,geometry=None):
         shaders=[]
-        for kind,source in [(0x8B31,vert),(0x8B30,frag)]:
+        stages=[(0x8B31,vert),(0x8B30,frag)]
+        if geometry is not None: stages.append((0x8DD9,geometry))
+        for kind,source in stages:
             sh=self.fn('glCreateShader',C.c_uint,C.c_uint)(kind)
             text=C.c_char_p(source.encode())
             self.fn('glShaderSource',None,C.c_uint,C.c_int,C.POINTER(C.c_char_p),C.POINTER(C.c_int))(sh,1,C.byref(text),None)
@@ -71,7 +73,8 @@ class GLContext:
             if not ok.value:
                 buf=C.create_string_buffer(32768)
                 self.fn('glGetShaderInfoLog',None,C.c_uint,C.c_int,C.POINTER(C.c_int),C.c_void_p)(sh,len(buf),None,buf)
-                raise RuntimeError(('VERTEX' if kind==0x8B31 else 'FRAGMENT')+'\n'+buf.value.decode())
+                label={0x8B31:'VERTEX',0x8B30:'FRAGMENT',0x8DD9:'GEOMETRY'}[kind]
+                raise RuntimeError(label+'\n'+buf.value.decode())
             shaders.append(sh)
         program=self.fn('glCreateProgram',C.c_uint)()
         for sh in shaders: self.fn('glAttachShader',None,C.c_uint,C.c_uint)(program,sh)

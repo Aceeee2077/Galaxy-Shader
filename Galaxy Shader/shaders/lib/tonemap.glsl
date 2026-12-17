@@ -27,6 +27,18 @@ vec3 naturalFilmic(vec3 x) {
     mapped=mix(mapped,vec3(shaped),highlight);
     return clamp(mapped,0.0,1.0);
 }
+vec3 cinematicFilmic(vec3 x) {
+    x=max(x,vec3(0.0));
+    float y=luminance(x);
+    // A smooth black toe and long luminance shoulder retain bright HDR detail
+    // without applying a separate hue-changing curve to each color channel.
+    float toe=y*y/(y+0.04);
+    float shaped=toe/(toe+0.60);
+    vec3 mapped=x*(shaped/max(y,1e-6));
+    float peak=max(mapped.r,max(mapped.g,mapped.b));
+    float compression=sat((peak-1.0)/max(peak-shaped,1e-5));
+    return clamp(mix(mapped,vec3(shaped),compression),0.0,1.0);
+}
 float adaptedExposure() {
     float gain=1.0;
 #if AUTO_EXPOSURE == 1
@@ -50,6 +62,8 @@ vec3 gradeColor(vec3 hdr) {
     vec3 c=legacyFilmic(exposed);
 #elif TONEMAP_MODE == 1
     vec3 c=acesLike(exposed);
+#elif TONEMAP_MODE == 3
+    vec3 c=cinematicFilmic(exposed);
 #else
     vec3 c=naturalFilmic(exposed);
 #endif

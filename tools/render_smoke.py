@@ -112,12 +112,13 @@ class Renderer:
     def use(self,name,folder,options):
         key=(name,folder,tuple(sorted(options.items())))
         if key not in self.programs:
-            self.programs[key]=self.gl.compile(source_for(SHADERS/folder/(name+'.vsh'),options),source_for(SHADERS/folder/(name+'.fsh'),options))
+            gs=source_for(SHADERS/folder/(name+'.gsh'),options) if name=='shadow' else None
+            self.programs[key]=self.gl.compile(source_for(SHADERS/folder/(name+'.vsh'),options),source_for(SHADERS/folder/(name+'.fsh'),options),gs)
         program=self.programs[key]
         self.call('glUseProgram',None,[U],program)
         for uniform,value in self.uniforms.items(): self.uniform(program,uniform,value)
         base_texture=self.rain if name=='gbuffers_weather' else self.checker
-        samplers={'texture':base_texture,'normals':self.normal,'specular':self.spec,'shadowtex0':self.shadow_depth,'depthtex0':self.depth,'depthtex1':self.opaque_depth,**{f'colortex{i}':t for i,t in self.buffers.items()}}
+        samplers={'texture':base_texture,'normals':self.normal,'specular':self.spec,'shadowtex0':self.shadow_depth,'shadowcolor0':self.shadow_color,'depthtex0':self.depth,'depthtex1':self.opaque_depth,**{f'colortex{i}':t for i,t in self.buffers.items()}}
         for unit,(sampler,texture) in enumerate(samplers.items()):
             self.call('glActiveTexture',None,[U],0x84C0+unit)
             self.call('glBindTexture',None,[U,U],0x0DE1,texture)
@@ -131,8 +132,10 @@ class Renderer:
             if loc>=0: self.call('glVertexAttrib4f',None,[U,F,F,F,F],loc,*value)
         self.call('glColor4f',None,[F,F,F,F],*color,1.0)
         self.call('glNormal3f',None,[F,F,F],*normal)
-        self.call('glBegin',None,[U],7)
-        for uv,vertex in zip([(0,0),(1,0),(1,1),(0,1)],vertices):
+        self.call('glBegin',None,[U],4)
+        texcoords=[(0,0),(1,0),(1,1),(0,1)]
+        for index in [0,1,2,0,2,3]:
+            uv,vertex=texcoords[index],vertices[index]
             self.call('glMultiTexCoord2f',None,[U,F,F],0x84C0,*uv)
             self.call('glMultiTexCoord2f',None,[U,F,F],0x84C1,torch*240/256+8/256,sky*240/256+8/256)
             self.call('glVertex3f',None,[F,F,F],*vertex)

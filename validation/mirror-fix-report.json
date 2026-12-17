@@ -1,0 +1,21 @@
+{
+  "version": "1.18.1",
+  "shader_sha256": "a6677c6746bba66e1f3aea715e97c4d2e70eaf0dfc9529f9e663a70592269b30",
+  "status": "passed",
+  "regression_tests": 492,
+  "old_control": "Galaxy Shader-1.18.0.zip",
+  "new_tests": [
+    "test_mirror_selfhit.py",
+    "test_planar_offaxis.py",
+    "test_mirror_temporal.py"
+  ],
+  "fixed_paths": [
+    "retired false single-shadow-depth intersections",
+    "saved mode 2 uses planar camera",
+    "continuous coplanar diamond wall",
+    "exclude diamond SSR self-sampling",
+    "opaque textured off-plane fallback",
+    "mirror temporal-history rejection"
+  ],
+  "in_game_original_scene_validation": "pending"
+}

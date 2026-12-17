@@ -4,6 +4,8 @@ varying float vCloudShadow;
 #include "/lib/weather.glsl"
 #include "/lib/seasons.glsl"
 #include "/lib/biome.glsl"
+#include "/lib/planar_mirror.glsl"
+#include "/lib/materials.glsl"
 uniform sampler2D texture, normals, specular;
 uniform vec4 entityColor;
 uniform float alphaTestRef;
@@ -27,12 +29,19 @@ void main() {
     tex.rgb=mix(tex.rgb,entityColor.rgb,entityColor.a);
 #endif
     Material m=defaultMaterial(toLinear(tex.rgb),safeNormalize(vNormal));
+    bool cinematicMirror=false;
+#if defined(TERRAIN) || defined(BLOCK_ENTITY)
+    applyCinematicMaterial(m,vId);
+    cinematicMirror=cinematicDiamond(vId);
+#endif
     float rainSplash=0.0;
 #if PBR_MODE == 2 || (PBR_MODE == 1 && defined(MC_TEXTURE_FORMAT_LAB_PBR))
 #if defined(TERRAIN) || defined(BLOCK_ENTITY)
     if(dot(vTangent,vTangent)>0.5) {
         decodeLabPBR(m,texture2D(normals,vTex),texture2D(specular,vTex),
                      mat3(safeNormalize(vTangent),safeNormalize(vBitangent),m.normal));
+        // A resource pack controls its own surface, including mirror intent.
+        cinematicMirror=false;
     }
 #endif
 #endif
@@ -111,6 +120,16 @@ void main() {
         m.albedo=mix(m.albedo,vec3(0.62,0.66,0.72),sat(snowNow*0.35));
     }
 #endif
+#if MIRROR_REFLECTIONS != 1
+    if(cinematicMirror && !planarMirrorSurface(vPlayer,m.normal)) {
+        // Uncaptured faces stay opaque polished diamond rather than an
+        // almost-diffuse-free cyan pane. Strong mirror response belongs to
+        // the plane whose independent camera is actually available.
+        m.f0=vec3(0.17);
+        m.roughness=max(m.roughness,0.12);
+    }
+#endif
+    m.roughness=specularFilteredRoughness(m.normal,m.roughness);
     vec3 color=shadeSurface(m,vPlayer,vLight,vId);
 #if WET_SURFACES == 1 && DIMENSION == 0
     vec3 splashLight=mix(vec3(0.08,0.10,0.13),sunlightColor(),dayAmount());
@@ -124,5 +143,5 @@ void main() {
     gl_FragData[0]=vec4(color,tex.a);
     gl_FragData[1]=vec4(m.normal*0.5+0.5,m.roughness);
     gl_FragData[2]=vec4(m.albedo,m.metal>0.5 ? -1.0 : m.f0.r);
-    gl_FragData[3]=vec4(vLight.y,m.emission,hand,1.0);
+    gl_FragData[3]=vec4(vLight.y,m.emission,hand,cinematicMirror ? 0.75 : 1.0);
 }

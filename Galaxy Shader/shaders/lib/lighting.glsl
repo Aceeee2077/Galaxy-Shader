@@ -22,6 +22,13 @@ vec3 shadeSurface(Material m, vec3 player, vec2 lm, float id) {
     vec3 v=safeNormalize(-player);
     vec3 light=lightDirection();
     float nl=max(dot(m.normal,light),0.0);
+    float diffuseWeight=1.0-m.metal;
+#if CINEMATIC_MATERIALS == 1
+    // A reflective dielectric cannot also return all incoming energy through
+    // its diffuse lobe. In particular, polished diamond keeps its pixel art
+    // without adding a full-bright diffuse image over the mirror reflection.
+    diffuseWeight*=1.0-max(m.f0.r,max(m.f0.g,m.f0.b));
+#endif
     float shadow=1.0;
     vec3 direct=vec3(0.0);
 #if DIMENSION == 0
@@ -38,7 +45,7 @@ vec3 shadeSurface(Material m, vec3 player, vec2 lm, float id) {
     // multiplied by zero; skip it for back-facing, fully lit terrain.
     bool needsRadiance = nl > 0.0 || foliage > 0.5 || shadow < 1.0;
     vec3 sunRadiance = needsRadiance ? directionalRadiance() : vec3(0.0);
-    direct=(m.albedo*(1.0-m.metal)*nl+specularBRDF(m,v,light))*sunRadiance*shadow;
+    direct=(m.albedo*diffuseWeight*nl+specularBRDF(m,v,light))*sunRadiance*shadow;
     // Thin leaves/grass transmit a bounded warm lobe when viewed against the
     // sun. The same shadow visibility prevents transmission through terrain.
     float forward=pow(max(dot(-v,light),0.0),5.0);
@@ -69,17 +76,17 @@ vec3 shadeSurface(Material m, vec3 player, vec2 lm, float id) {
     }
 #elif DIMENSION == 1
     shadow=shadowVisibility(player,m.normal,true);
-    direct=(m.albedo*(1.0-m.metal)*nl+specularBRDF(m,v,light))*vec3(0.90,0.80,0.58)*shadow;
+    direct=(m.albedo*diffuseWeight*nl+specularBRDF(m,v,light))*vec3(0.90,0.80,0.58)*shadow;
 #endif
     float block=pow(lm.x,3.0)*0.95;
     vec3 ambient=ambientRadiance(m.normal,lm.y)*m.ao;
     vec3 blockColor=vec3(1.0,0.63,0.32)*seasonAmbientTint();
     // Vanilla lightmap stores brightness only; mapped sources provide their own emission.
-    vec3 result=direct+m.albedo*(ambient+blockColor*block);
+    vec3 result=direct+m.albedo*diffuseWeight*(ambient+blockColor*block);
     float held=float(max(heldBlockLightValue,heldBlockLightValue2))/15.0;
     int heldId=heldBlockLightValue>=heldBlockLightValue2 ? heldItemId : heldItemId2;
     float handLight=held*held*max(0.0,1.0-length(player)/12.0);
-    result+=m.albedo*emissionTint(float(heldId))*handLight*handLight*0.7;
+    result+=m.albedo*diffuseWeight*emissionTint(float(heldId))*handLight*handLight*0.7;
     result+=m.albedo*m.emission*5.0;
     result+=m.albedo*lightningBoltPosition.w*lm.y*vec3(1.1,1.2,1.4);
     result=mix(result,max(result,m.albedo*0.65),nightVision);

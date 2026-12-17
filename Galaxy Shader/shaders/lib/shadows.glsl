@@ -2,17 +2,38 @@
 #define SE_SHADOWS
 #include "/lib/noise.glsl"
 uniform sampler2D shadowtex0;
+vec2 shadowAtlasTexelScale() {
+#if MIRROR_REFLECTIONS >= 2
+    // A texel spans twice as much world distance horizontally in a half atlas.
+    // Use the larger world texel for bias and stretch vertical filter offsets
+    // to keep a circular world-space footprint.
+    return vec2(1.0,2.0);
+#else
+    return vec2(1.0);
+#endif
+}
 vec3 shadowCoordinate(vec3 player) {
     vec4 p = shadowProjection*shadowModelView*vec4(player,1.0);
-    return p.xyz/max(abs(p.w),1e-6)*0.5+0.5;
+    vec3 coord=p.xyz/max(abs(p.w),1e-6)*0.5+0.5;
+#if MIRROR_REFLECTIONS >= 2
+    coord.x*=0.5;
+#endif
+    return coord;
 }
 float shadowVisibility(vec3 player, vec3 normal, bool soft) {
 #if DIMENSION == -1
     return 1.0;
 #else
     float texelWorld = 2.0*shadowDistance/float(shadowMapResolution);
+#if MIRROR_REFLECTIONS >= 2
+    texelWorld*=2.0;
+#endif
     float slope = 1.0-sat(dot(normal,lightDirection()));
     vec3 coord = shadowCoordinate(player+normal*texelWorld*(0.55+0.9*slope));
+#if MIRROR_REFLECTIONS >= 2
+    float atlasMargin=12.0/float(shadowMapResolution);
+    if(coord.x>0.5-atlasMargin || coord.x<atlasMargin) return 1.0;
+#endif
     if (any(lessThan(coord,vec3(0.003))) || any(greaterThan(coord,vec3(0.997)))) return 1.0;
     float bias = 0.00008+0.00015*slope;
     if (!soft) return step(coord.z-bias,texture2D(shadowtex0,coord.xy).r);
@@ -27,7 +48,7 @@ float shadowVisibility(vec3 player, vec3 normal, bool soft) {
                                  vec2(-1.0, 0.0), vec2(0.0, -1.0));
     float lowVisibility = 0.0;
     for (int i = 0; i < 4; ++i) {
-        vec2 offset = (taps[i] + jitter) * 0.8 / float(shadowMapResolution);
+        vec2 offset = (taps[i] + jitter) * 0.8 * shadowAtlasTexelScale() / float(shadowMapResolution);
         lowVisibility += step(coord.z - bias, texture2D(shadowtex0, coord.xy + offset).r);
     }
     lowVisibility *= 0.25;
@@ -66,7 +87,7 @@ float shadowVisibility(vec3 player, vec3 normal, bool soft) {
                          float(shadowMapResolution);
     for (int i = 0; i < blockerSamples; ++i) {
         vec2 searchOffset=i==0 ? vec2(0.0) : diskSample(i-1,max(blockerSamples-1,1));
-        vec2 sampleUV = coord.xy + rotation * searchOffset * searchRadius;
+        vec2 sampleUV = coord.xy + rotation * searchOffset * searchRadius * shadowAtlasTexelScale();
         float sampleDepth = texture2D(shadowtex0, sampleUV).r;
         if (sampleDepth < coord.z - bias) {
             blockerDepth += sampleDepth;
@@ -92,7 +113,7 @@ float shadowVisibility(vec3 player, vec3 normal, bool soft) {
     float visibility = 0.0;
     for (int i = 0; i < filterSamples; ++i) {
         if (i >= count) break;
-        vec2 offset = rotation * diskSample(i, count) * filterRadiusTexels /
+        vec2 offset = rotation * diskSample(i, count) * filterRadiusTexels * shadowAtlasTexelScale() /
                       float(shadowMapResolution);
         visibility += step(coord.z-bias,texture2D(shadowtex0,coord.xy+offset).r);
     }

@@ -7,7 +7,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 PACK = ROOT / 'Galaxy Shader'
 SHADERS = PACK / 'shaders'
-VERSION = '1.16.24'
+VERSION = '1.18.1'
 
 PROGRAMS = {
     'gbuffers_basic': ('geometry', 'effect', ['BASIC']),
@@ -43,15 +43,19 @@ PROFILE_KEYS = ['shadowMapResolution','shadowDistance','SHADOW_QUALITY','TAA_QUA
                 'WATER_QUALITY','WATER_REFLECTIONS','SSR_QUALITY','AO_QUALITY','INDIRECT_QUALITY',
                 'VOLUMETRIC_QUALITY','WEATHER_QUALITY','TERRAIN_FOG_QUALITY',
                 'BLOOM_QUALITY','DOF_QUALITY','MOTION_BLUR','COLORED_LIGHT_QUALITY',
-                'COSMIC_SKY_QUALITY']
+                'COSMIC_SKY_QUALITY','CINEMATIC_MATERIALS','MIRROR_REFLECTIONS']
 PROFILES = {
-    'POTATO': [1024,'64.0',1,0,1,1,0,0,0,0,0,0,0,1,0,0,0,0],
-    'LOW': [1024,'96.0',1,1,1,1,0,0,1,0,0,1,1,1,0,0,0,1],
-    'MEDIUM': [2048,'96.0',2,2,2,2,0,1,1,0,1,2,1,2,0,0,1,1],
-    'HIGH': [2048,'128.0',3,3,3,2,0,2,2,1,2,3,2,2,0,0,2,2],
-    'ULTRA': [4096,'192.0',4,3,4,3,1,3,3,2,3,4,3,3,0,0,2,3],
-    'CINEMATIC': [8192,'256.0',5,3,4,3,1,4,4,2,4,4,3,3,3,0,3,3],
+    'POTATO': [1024,'64.0',1,0,1,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0],
+    'LOW': [1024,'96.0',1,1,1,1,0,0,1,0,0,1,1,1,0,0,0,1,1,0],
+    'MEDIUM': [2048,'96.0',2,2,2,2,0,1,1,0,1,2,1,2,0,0,1,1,1,1],
+    'HIGH': [2048,'128.0',3,3,3,2,0,2,2,1,2,3,2,2,0,0,2,2,1,2],
+    'ULTRA': [4096,'192.0',4,3,4,3,1,3,3,2,3,4,3,3,0,0,2,3,1,2],
+    'CINEMATIC': [4096,'128.0',5,3,4,3,1,4,4,2,4,4,3,3,0,0,3,3,1,3],
+    'MIRROR': [4096,'64.0',4,3,3,3,1,4,3,2,3,3,2,2,0,0,2,2,1,3],
 }
+PROFILE_KEYS += ['TONEMAP_MODE','AUTO_EXPOSURE','SATURATION','EXPOSURE']
+for profile,values in PROFILES.items():
+    values += [3,1,'1.0','1.5'] if profile=='CINEMATIC' else [2,0,'1.1','1.25']
 SCREENS = {
     'LIGHTING': 'SUN_INTENSITY SUN_ANGULAR_RADIUS SKYLIGHT_STRENGTH NIGHT_BRIGHTNESS INDIRECT_QUALITY VOLUMETRIC_QUALITY COLORED_LIGHT_QUALITY',
     'TEMPORAL': 'TAA_QUALITY AA_QUALITY',
@@ -62,8 +66,8 @@ SCREENS = {
     'WEATHER': 'WEATHER_QUALITY RAIN_INTENSITY RIPPLE_STRENGTH GODRAY_STRENGTH WEATHER_EFFECTS MOONBOW FOGBOW',
     'END_SKY': 'END_PLANETS END_ORBIT_SPEED',
     'WATER': 'WATER_QUALITY WATER_WAVES WATER_REFLECTIONS WATER_CLARITY RIPPLE_STRENGTH SSR_QUALITY',
-    'REFLECTIONS': 'SSR_QUALITY WET_SURFACES',
-    'MATERIALS': 'PBR_MODE WET_SURFACES SURFACE_SEASONS',
+    'REFLECTIONS': 'SSR_QUALITY MIRROR_REFLECTIONS WET_SURFACES',
+    'MATERIALS': 'PBR_MODE CINEMATIC_MATERIALS WET_SURFACES SURFACE_SEASONS',
     'POST_PROCESS': 'BLOOM_QUALITY BLOOM_STRENGTH TONEMAP_MODE EXPOSURE AUTO_EXPOSURE SATURATION CONTRAST DOF_QUALITY MOTION_BLUR',
     'PERFORMANCE': 'shadowMapResolution shadowDistance TAA_QUALITY CLOUD_QUALITY WEATHER_QUALITY TERRAIN_FOG_QUALITY SSR_QUALITY AO_QUALITY INDIRECT_QUALITY VOLUMETRIC_QUALITY',
     'COSMIC_SKY': 'COSMIC_SKY_QUALITY COSMIC_SKY_STRENGTH AURORA_FOLDS CELESTIAL_EVENTS',
@@ -84,7 +88,9 @@ def shader_digest():
 def generate():
     for folder, dim in [('',0),('world0',0),('world-1',-1),('world1',1)]:
         for name, (vert, frag, flags) in PROGRAMS.items():
-            for ext, source in [('vsh',vert),('fsh',frag)]:
+            stages=[('vsh',vert),('fsh',frag)]
+            if name=='shadow': stages.append(('gsh','shadow'))
+            for ext, source in stages:
                 content = '#version 330 compatibility\n'
                 content += f'#define DIMENSION {dim}\n'
                 content += ''.join(f'#define {flag}\n' for flag in flags)
@@ -95,7 +101,8 @@ def generate():
         'clouds=off', 'sun=false', 'moon=false', 'stars=false',
         'oldLighting=false', 'oldHandLight=false', 'underwaterOverlay=false',
         'vignette=false', 'separateAo=true', 'frustum.culling=true',
-        'shadow.culling=true', 'rain.depth=false', 'beacon.beam.depth=false',
+        '#if MIRROR_REFLECTIONS >= 2', 'shadow.culling=false', '#else', 'shadow.culling=true', '#endif',
+        'shadowEntities=true', 'shadowPlayer=true', 'rain.depth=false', 'beacon.beam.depth=false',
         'particles.ordering=after',
         'size.buffer.colortex5=0.25 0.25', 'size.buffer.colortex6=0.25 0.25',
         'screen=<profile> [LIGHTING] [TEMPORAL] [SHADOWS] [AO] [ATMOSPHERE] [CLOUDS] [WEATHER] [COSMIC_SKY] [END_SKY] [WATER] [REFLECTIONS] [MATERIALS] [POST_PROCESS] [SEASONS] [PERFORMANCE]',
@@ -115,8 +122,13 @@ def generate():
                 props.append(f'alphaTest.{folder}{name}=off')
         props.append(f'blend.{folder}gbuffers_water=SRC_ALPHA ONE_MINUS_SRC_ALPHA ONE ONE_MINUS_SRC_ALPHA')
         props.append(f'blend.{folder}shadow=off')
+        # Iris must not alpha-test the encoded capture validity/facing channel.
+        # shadow.fsh already tests the source atlas alpha explicitly.
+        props.append(f'alphaTest.{folder}shadow=off')
     write(SHADERS/'shaders.properties','\n'.join(props)+'\n')
     labels = {
+        'CINEMATIC_MATERIALS':('Vanilla physical materials','原版物理材质'),
+        'MIRROR_REFLECTIONS':('Diamond mirror reflections','钻石镜面反射'),
         'shadowMapResolution':('Shadow resolution','阴影分辨率'),
         'shadowDistance':('Shadow distance','阴影距离'),
         'SHADOW_QUALITY':('PCSS shadows','PCSS 柔和阴影'),
@@ -187,6 +199,10 @@ def generate():
     zh_screens=['光照','时域渲染','阴影','环境光遮蔽','大气','云层','天气','末地星空','水体','反射','材质','后期处理','性能','宇宙天空','四季']
     for lang,index in [('en_us',0),('zh_cn',1)]:
         lines=[f'option.{key}={values[index]}' for key,values in labels.items()]
+        lines += [f'value.CINEMATIC_MATERIALS.0={"Off" if index==0 else "关闭"}',
+                  f'value.CINEMATIC_MATERIALS.1={"On" if index==0 else "开启"}']
+        for v,label in enumerate(['Off','Screen-space','Planar mirror','Planar mirror (cinematic)'] if index==0 else ['关闭','屏幕空间','平面镜','平面镜（电影）']):
+            lines.append(f'value.MIRROR_REFLECTIONS.{v}={label}')
         for i,key in enumerate(SCREENS):
             lines.append(f'screen.{key}={en_screens[i] if index==0 else zh_screens[i]}')
         quality=['Off','Low','Medium','High','Ultra'] if index==0 else ['关闭','低','中','高','极高']
@@ -215,11 +231,14 @@ def generate():
                   'value.WATER_REFLECTIONS.1='+('Sky + screen space' if index==0 else '天空 + 屏幕空间')]
         for v,label in enumerate(['Off','Low','Medium','High'] if index==0 else ['关闭','低','中','高']):
             lines.append(f'value.TAA_QUALITY.{v}={label}')
-        for v,label in enumerate(['Legacy Filmic','ACES-like','Natural Filmic'] if index==0 else ['传统 Filmic','类 ACES','自然电影曲线']):
+        for v,label in enumerate(['Legacy Filmic','ACES-like','Natural Filmic','Cinematic HDR'] if index==0 else ['传统 Filmic','类 ACES','自然电影曲线','电影 HDR']):
             lines.append(f'value.TONEMAP_MODE.{v}={label}')
         lines += ['value.INDIRECT_QUALITY.0='+quality[0], 'value.INDIRECT_QUALITY.1='+quality[1], 'value.INDIRECT_QUALITY.2='+quality[3]]
-        lines += [f'profile.{p}={p.title()}' for p in PROFILES]
+        lines += [f'profile.{p}='+('Mirror close-up' if index==0 else '镜面特写')
+                  if p=='MIRROR' else f'profile.{p}={p.title()}' for p in PROFILES]
         tips = {
+            'CINEMATIC_MATERIALS':('Polished diamond mirrors and physical metal block defaults. Keeps the original pixel textures; LabPBR maps take priority.','钻石镜面与金属方块材质，保留原版像素贴图；LabPBR 材质包优先。'),
+            'MIRROR_REFLECTIONS':('Modes 2 and 3 capture the reflected camera for coplanar diamond faces. Keep the crosshair/outline on a diamond block to select the plane. Captured geometry is bounded by shadow submission.','模式 2/3 为同平面的钻石块绘制连续镜像相机。准星指向钻石块以选择平面，保持选框开启；捕获范围受阴影提交限制。'),
             'SUN_INTENSITY':('Scales direct sunlight and the compact solar glow. Default 1 gives bright clear-day light; use 0.75 for a softer look.','缩放直射阳光与太阳周围的局部柔光。默认 1 为明媚晴天，0.75 为柔和观感。'),
             'SKYLIGHT_STRENGTH':('Scales directional sky fill and ground bounce. Closed caves keep their dark floor.','缩放随天空方向变化的补光与地面反弹光，封闭洞穴仍保留暗部。'),
             'SHADOW_SOFTNESS':('Scales contact-hardening penumbra in world units without adding filter samples.','以世界单位缩放接触硬化半影，不增加阴影采样次数。'),
